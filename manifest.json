@@ -1,0 +1,9 @@
+{
+  "id": "yule-vault-inherit",
+  "name": "Yule Vault Inherit",
+  "version": "1.0.4",
+  "minAppVersion": "1.5.0",
+  "description": "One-way inheritance of selected settings and plugins from a source vault to a chosen destination vault.",
+  "author": "Yule",
+  "isDesktopOnly": true
+}
