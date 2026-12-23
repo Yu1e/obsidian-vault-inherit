@@ -1,0 +1,50 @@
+name: Release 1.0.6
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-1.0.6.yml']
+permissions: {}
+jobs:
+  verify:
+    if: github.event.before == 'ee8c9355651fd38aaf824f422b84451ab4f9156a'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'ee8c9355651fd38aaf824f422b84451ab4f9156a'
+          persist-credentials: false
+      - run: |
+          sha256sum -c <<'HASHES'
+          e402d3a858d7c48c5c8635050e60fc6c0c27717502ad5f51c9b267af8461950b  main.js
+          019f7de040e4148f2a922af31daccf5ada5047ef7b269c9febfc9ed970418095  manifest.json
+          9ae15ce95170637cc27acf4d694fbe86ce5702460ca865d2231172b579146eaa  test.cjs
+          HASHES
+          node --check main.js
+          node test.cjs
+  publish:
+    needs: [verify]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'ee8c9355651fd38aaf824f422b84451ab4f9156a'
+          persist-credentials: false
+      - name: Create exact release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c <<'HASHES'
+          e402d3a858d7c48c5c8635050e60fc6c0c27717502ad5f51c9b267af8461950b  main.js
+          019f7de040e4148f2a922af31daccf5ada5047ef7b269c9febfc9ed970418095  manifest.json
+          9ae15ce95170637cc27acf4d694fbe86ce5702460ca865d2231172b579146eaa  test.cjs
+          HASHES
+          mkdir yule-vault-inherit
+          cp main.js manifest.json yule-vault-inherit/
+          zip -q -r yule-vault-inherit-1.0.6.zip yule-vault-inherit
+          unzip -t yule-vault-inherit-1.0.6.zip
+          for f in main.js manifest.json; do unzip -p yule-vault-inherit-1.0.6.zip yule-vault-inherit/$f | cmp - "$f"; done
+          gh release create 1.0.6 --target 'ee8c9355651fd38aaf824f422b84451ab4f9156a' --title 'Yule Vault Inherit 1.0.6' --notes 'Ignore numbered stylesheet conflict copies when canonical CSS exists. Report direct references already missing from both vaults without blocking synchronization. Other existing protections are unchanged.' main.js manifest.json yule-vault-inherit-1.0.6.zip
