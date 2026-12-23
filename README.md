@@ -14,7 +14,7 @@ Install with BRAT by adding `Yu1e/obsidian-vault-inherit`, or place the release'
 
 The destination must be closed during transfer. If it is already open, the plugin does not synchronize it. Existing files are checked and backed up before writes. An excluded plugin is not uninstalled. Code-only mode leaves data.json untouched; code-and-settings mode replaces data.json with the source copy, so only use it for plugins whose settings should be shared. Individual known plugins have a managed policy option. Auth — Authorship Highlighter supports code-and-settings mode; its authorship database, if present, remains local to each vault. Non-standard additional plugin files are not copied blindly.
 
-Note Toolbar's managed mode follows literal references to supported template and script files in the configured service directories. Templater command registrations are inherited selectively; automatic creation/startup rules are not copied. The plugin cannot infer arbitrary dynamic JavaScript dependencies.
+Note Toolbar's managed mode follows literal references to supported template and script files in the configured service directories. Templater command registrations are inherited selectively; automatic creation/startup rules are not copied. The plugin cannot infer arbitrary dynamic JavaScript dependencies. Literal Note Toolbar references to files already missing in both vaults are reported as stale rather than blocking launch. Numbered conflict-copy CSS files are ignored only when the canonical styles.css exists.
 
 The plugin's own settings remain in the source vault's local data.json. Updates via BRAT use the same plugin ID and replace the release files, not that data file. This repository contains no vault settings or paths.
 

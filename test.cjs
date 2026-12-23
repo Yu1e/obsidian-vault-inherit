@@ -18,10 +18,12 @@ let pair=await resolvePair(src,reg,'destination');a.equal(pair.open,false);a.equ
 const plug=(base,id,file)=>p.join(base,'plugins',id,file);
 async function plugin(base,id,data){await set(plug(base,id,'manifest.json'),{id,version:'1.0.0'});await write(plug(base,id,'main.js'),'code');await set(plug(base,id,'data.json'),data)}
 for(const id of ids.slice(0,3))await plugin(sr,id,{source:id});await plugin(tr,'example-code',{keep:'local'});await plugin(tr,'example-skipped',{keep:'untouched'});
-await plugin(sr,'note-toolbar',{toolbars:[{items:[{linkAttr:{commandId:'templater-obsidian:insert-Templates/letter.md'}},{scriptConfig:{sourceFile:'Scripts/button.js'}}]}]});
+await plugin(sr,'note-toolbar',{toolbars:[{items:[{linkAttr:{commandId:'templater-obsidian:insert-Templates/letter.md'}},{scriptConfig:{sourceFile:'Scripts/button.js'}},{linkAttr:{commandId:'templater-obsidian:insert-Templates/deleted-template.md'}}]}]});
 await plugin(sr,'templater-obsidian',{templates_folder:'Templates',user_scripts_folder:'Scripts',enabled_templates_hotkeys:['Templates/letter.md'],startup_templates:['do not copy']});
 await write(p.join(src,'Templates/letter.md'),'<% tp.user.helper() %>');await write(p.join(src,'Scripts/button.js'),'script');await write(p.join(src,'Scripts/helper.js'),'helper');
 await write(p.join(dst,'note.md'),'local manuscript');
+await write(plug(sr,'example-full','styles.css'),'canonical CSS');
+await write(plug(sr,'example-full','styles (2).css'),'conflict CSS');
 await plugin(sr,'yule-auth',{selfBgColors:['#e8faf3'],pasteDialogEnabled:false});
 await plugin(tr,'yule-auth',{selfBgColors:['#000000'],pasteDialogEnabled:true});
 await set(plug(sr,'yule-auth','authorship-db.json'),{'source-note.md':{noteClass:'ai'}});
@@ -35,9 +37,9 @@ const initial=pluginChoices(null,null,ids,[]);a.equal(Object.keys(initial).lengt
 const modes={'example-full':'full','example-code':'code','example-skipped':'skip','note-toolbar':'managed','templater-obsidian':'managed','yule-auth':'full'},opts=profileFor(null,ids,[],modes);
 let permit=true;
 const source=new Dir(src),target=new Dir(dst,async()=>{if(!permit)throw Error('closed-state guard')}),s=await source.getDirectoryHandle('.obsidian'),t=await target.getDirectoryHandle('.obsidian');
-let plan=await core.planSync(s,t,opts,null,target,source);a.equal(plan.blockers.length,0);a(!plan.changes.some(x=>x.path==='plugins/example-code/data.json'||x.path.includes('example-skipped')));
+let plan=await core.planSync(s,t,opts,null,target,source);a.equal(plan.blockers.length,0);a(plan.notes.some(x=>x.includes('устаревшая ссылка')&&x.includes('Templates/deleted-template.md')));a(!plan.notes.some(x=>x.includes('не найден исходный шаблон')));a(plan.notes.some(x=>x.includes('styles (2).css')&&x.includes('пропущены')));a(!plan.changes.some(x=>x.path.includes('styles (2).css')));a(!plan.changes.some(x=>x.path==='plugins/example-code/data.json'||x.path.includes('example-skipped')));
 permit=false;await a.rejects(()=>core.applyPlan(t,plan,target),/closed-state guard/);permit=true;await core.applyPlan(t,plan,target);
-a.deepEqual(await read(plug(tr,'example-full','data.json')),{source:'example-full'});a.deepEqual(await read(plug(tr,'example-code','data.json')),{keep:'local'});a.deepEqual(await read(plug(tr,'example-skipped','data.json')),{keep:'untouched'});
+a.deepEqual(await read(plug(tr,'example-full','data.json')),{source:'example-full'});a.equal(await fs.readFile(plug(tr,'example-full','styles.css'),'utf8'),'canonical CSS');await a.rejects(()=>fs.access(plug(tr,'example-full','styles (2).css')));a.deepEqual(await read(plug(tr,'example-code','data.json')),{keep:'local'});a.deepEqual(await read(plug(tr,'example-skipped','data.json')),{keep:'untouched'});
 a.equal(await fs.readFile(p.join(dst,'Scripts/helper.js'),'utf8'),'helper');a.equal(await fs.readFile(p.join(dst,'note.md'),'utf8'),'local manuscript');a.deepEqual((await read(plug(tr,'templater-obsidian','data.json'))).enabled_templates_hotkeys,['Templates/letter.md']);a.deepEqual((await read(plug(tr,'templater-obsidian','data.json'))).startup_templates,[]);
 a.deepEqual(await read(plug(tr,'yule-auth','data.json')),{selfBgColors:['#e8faf3'],pasteDialogEnabled:false});
 a.deepEqual(await read(plug(tr,'yule-auth','authorship-db.json')),{'local-note.md':{noteClass:'self'}});

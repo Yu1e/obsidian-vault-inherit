@@ -178,7 +178,7 @@ async function planSync(s,t,opt,snippetsRoot=null,targetVault=null,sourceVault=n
     }
 
     const entries=await names(s,"plugins/"+id);
-    const ignored=entries.filter(([n,k])=>k==="file"&&(/^(readme(?:-[a-z]{2})?\.md|license(?:\.md|\.txt)?|demo(?:en)?\.png)$/i.test(n)||/^(?:main \(\d+\)\.js|(?:data|manifest) \(\d+\)\.json)$/i.test(n)));
+    const ignored=entries.filter(([n,k])=>k==="file"&&(/^(readme(?:-[a-z]{2})?\.md|license(?:\.md|\.txt)?|demo(?:en)?\.png)$/i.test(n)||/^(?:main \(\d+\)\.js|(?:data|manifest) \(\d+\)\.json)$/i.test(n)||css!==null&&/^styles \(\d+\)\.css$/i.test(n)));
     const codeOnlyJournal=id.toLowerCase()==="yule-podkleyka";
     const extra=entries.filter(([n,k])=>!(codeOnlyJournal&&k==="directory"&&n==="recovery")&&!(id.toLowerCase()==="yule-auth"&&((k==="directory"&&n==="db")||(k==="file"&&n==="authorship-db.json")))&&!["manifest.json","main.js","styles.css","data.json"].includes(n)&&!ignored.some(x=>x[0]===n));
     if(ignored.length)notes.push(id+": пропущены справочные файлы и конфликтные копии: "+ignored.map(x=>x[0]).join(", "));
@@ -207,7 +207,11 @@ async function planSync(s,t,opt,snippetsRoot=null,targetVault=null,sourceVault=n
           if(seen.size>200)throw Error("слишком много зависимостей Note Toolbar; проверь список");
           const original=await getBytes(sourceVault,path);
           const dst=await targetBytes(t,path,targetVault);
-          if(original===null&&dst===null){notes.push(id+": не найден исходный шаблон или сценарий "+path);continue;}
+          if(original===null&&dst===null){
+             if(refs.paths.includes(path))notes.push(id+": устаревшая ссылка, файл отсутствует в обоих хранилищах: "+path);
+             else notes.push(id+": не найден исходный шаблон или сценарий "+path);
+             continue;
+           }
           if(original===null)notes.push(id+": исходник отсутствует; сохранена локальная зависимость "+path);
           if(original!==null){
             if(dst===null||byteEqual(dst,original)||await wasManaged(t,path,targetVault))await add(path,original);
@@ -540,13 +544,15 @@ class Launcher extends Plugin{
     this.data.pluginModes=choices;await this.saveData(this.data);
   }
   const opts={...profileFor(this.data.profile,srcEnabled,dstEnabled,choices),...this.data.general};
-  const plan=await core.planSync(s,t,opts,null,target,source);const warnings=plan.notes.filter(x=>/не трогаю|неполные данные|не распознан|не найден исходный шаблон|возможная отсутствующая зависимость|не удалось проверить зависимость|версия назначения новее|неполный или неподтверждённый код|неожиданный формат|новая версия:/i.test(x));if(opts.plugins.includes('substitutions')&&opts.pluginModes.substitutions==='managed'&&srcEnabled.includes('substitutions')&&!plan.notes.some(n=>n==='substitutions: правила автозамены из основного хранилища'))warnings.push('Substitutions: правила не перенесены. '+plan.notes.filter(n=>n.startsWith('substitutions:')).join('\n'));if(plan.blockers.length||warnings.length)throw Error([...plan.blockers,...warnings].join('\n'));
+  const plan=await core.planSync(s,t,opts,null,target,source);const warnings=plan.notes.filter(x=>/не трогаю|неполные данные|не распознан|не найден исходный шаблон|возможная отсутствующая зависимость|не удалось проверить зависимость|версия назначения новее|неполный или неподтверждённый код|неожиданный формат|новая версия:/i.test(x));if(opts.plugins.includes('substitutions')&&opts.pluginModes.substitutions==='managed'&&srcEnabled.includes('substitutions')&&!plan.notes.some(n=>n==='substitutions: правила автозамены из основного хранилища'))warnings.push('Substitutions: правила не перенесены. '+plan.notes.filter(n=>n.startsWith('substitutions:')).join('\n'));if(plan.blockers.length||warnings.length)throw Error([...new Set([...plan.blockers,...warnings])].join('\n'));
   if(!this.data.profile){const accepted=await confirmText(this.app,'Профиль автоматической синхронизации','Проверка перед первым запуском. Оформление отдельно. Горячие клавиши точно из основного. Только перечисленные плагины:\n'+opts.plugins.join('\n')+'\n\nИзменения:\n'+plan.changes.map(x=>x.path).join('\n')+'\n'+plan.notes.join('\n'),'Утвердить профиль и открыть');if(!accepted)return;this.data.profile=opts;await this.saveData(this.data)}
   await guard();
   const second=await core.planSync(s,t,opts,null,target,source);if(!samePlan(plan,second))throw Error('Настройки изменились во время проверки. Повтори запуск.');
   await guard();const backup=await core.applyPlan(t,second,target);await guard();
   this.data.profile=opts;this.data.pluginModes=choices;await this.saveData(this.data);
-  new Notice(backup?'Настройки целевого хранилища обновлены. Копия: '+backup:'Настройки целевого хранилища актуальны.',4000);
+  const stale=second.notes.filter(n=>n.includes(': устаревшая ссылка, файл отсутствует в обоих хранилищах: '));
+   if(stale.length){new Notice('Синхронизация завершена. Исправь устаревшие ссылки в основном хранилище:\n'+stale.join('\n'),12000);console.warn('Yule Vault Inherit: stale source references',stale)}
+   else new Notice(backup?'Настройки целевого хранилища обновлены. Копия: '+backup:'Настройки целевого хранилища актуальны.',4000);
   await openVault(pair.target.id);
  }catch(e){console.error('Yule Vault Inherit',e);new Notice('Целевое хранилище не открыто автоматически: '+e.message,10000)}finally{this.busy=false}}
  async desktopShortcut(){try{const x=await this.pair(),list=await fs.readFile(p.join(x.sourceRoot,'.obsidian','community-plugins.json'),'utf8');if(!JSON.parse(list).includes('obsidian-advanced-uri'))throw Error('Для ярлыка нужен включённый Advanced URI. Кнопка в основном хранилище работает без него.');if(!this.data.profile)throw Error('Сначала проверь и утверди профиль');const {stdout}=await exec('powershell.exe',['-NoProfile','-NonInteractive','-Command','[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); [Environment]::GetFolderPath([Environment+SpecialFolder]::DesktopDirectory)'],{windowsHide:true});const desktop=stdout.trim();if(!desktop||!(await fs.stat(desktop)).isDirectory())throw Error('Рабочий стол не найден');const shortcutName=this.data.shortcutName??(p.basename(x.target.path)+' (с синхронизацией).url');if(p.basename(shortcutName)!==shortcutName||!shortcutName.endsWith('.url'))throw Error('Недопустимое имя ярлыка');const file=p.join(desktop,shortcutName);const url='obsidian://adv-uri?vault='+encodeURIComponent(p.basename(x.source.path))+'&commandid='+encodeURIComponent('yule-vault-inherit:sync-open');const content='[InternetShortcut]\r\nURL='+url+'\r\n';try{await fs.writeFile(file,content,{flag:'wx'});}catch(e){if(e.code!=='EEXIST')throw e;
