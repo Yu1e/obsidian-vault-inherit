@@ -65,7 +65,7 @@ function permitted(path,selected=[]){
  if(p[0]==="plugins"&&p[1]?.toLowerCase()==="yule-podkleyka")return p.length===3&&["main.js","styles.css","manifest.json"].includes(p[2]);
  if(serviceDependency(path)||legacyTemplateTargets.has(path))return true;
  if(p.length===1)return ["app.json","appearance.json","hotkeys.json","community-plugins.json"].includes(p[0]);
- if(p[0]==="plugins"&&p.length===3&&idOk(p[1])&&p[1].toLowerCase()!=="yule-vault-inherit"&&(allowed.includes(p[1])||selected.includes(p[1])))return ["manifest.json","main.js","styles.css","data.json"].includes(p[2])&&!(protectedGeneric.has(p[1].toLowerCase())&&p[2]==="data.json");
+ if(p[0]==="plugins"&&p.length===3&&idOk(p[1])&&p[1].toLowerCase()!=="yule-vault-inherit"&&(allowed.includes(p[1])||selected.includes(p[1])))return ["manifest.json","main.js","styles.css","data.json"].includes(p[2])&&!(protectedGeneric.has(p[1].toLowerCase())&&p[1]!=="yule-auth"&&p[2]==="data.json");
  if(p[0]==="snippets"&&p.length===2)return /\.css$/i.test(p[1]);
  if(p[0]==="themes"&&p.length===3)return ["manifest.json","theme.css"].includes(p[2]);
  return false;
@@ -164,7 +164,7 @@ async function planSync(s,t,opt,snippetsRoot=null,targetVault=null,sourceVault=n
  for(const id of selected){
    const mode=own(modes,id)?modes[id]:allowed.includes(id)?"managed":"skip";
    if(mode==="skip"||!sets.s.has(id)){notes.push(id+": не включён в основном или исключён, оставлен без изменений");continue;}
-   if(!["managed","code","full"].includes(mode)||mode==="managed"&&!allowed.includes(id)||mode==="full"&&(allowed.includes(id.toLowerCase())||protectedGeneric.has(id.toLowerCase()))){blockers.push(id+": неизвестный или небезопасный режим");continue;}
+   if(!["managed","code","full"].includes(mode)||mode==="managed"&&!allowed.includes(id)||mode==="full"&&(allowed.includes(id.toLowerCase())||protectedGeneric.has(id.toLowerCase())&&id!=="yule-auth")){blockers.push(id+": неизвестный или небезопасный режим");continue;}
    const generic=mode!=="managed";
    const start=plan.length,base="plugins/"+id+"/";
    try{
@@ -180,7 +180,7 @@ async function planSync(s,t,opt,snippetsRoot=null,targetVault=null,sourceVault=n
     const entries=await names(s,"plugins/"+id);
     const ignored=entries.filter(([n,k])=>k==="file"&&(/^(readme(?:-[a-z]{2})?\.md|license(?:\.md|\.txt)?|demo(?:en)?\.png)$/i.test(n)||/^(?:main \(\d+\)\.js|(?:data|manifest) \(\d+\)\.json)$/i.test(n)));
     const codeOnlyJournal=id.toLowerCase()==="yule-podkleyka";
-    const extra=entries.filter(([n,k])=>!(codeOnlyJournal&&k==="directory"&&n==="recovery")&&!(id.toLowerCase()==="yule-auth"&&k==="directory"&&n==="db")&&!["manifest.json","main.js","styles.css","data.json"].includes(n)&&!ignored.some(x=>x[0]===n));
+    const extra=entries.filter(([n,k])=>!(codeOnlyJournal&&k==="directory"&&n==="recovery")&&!(id.toLowerCase()==="yule-auth"&&((k==="directory"&&n==="db")||(k==="file"&&n==="authorship-db.json")))&&!["manifest.json","main.js","styles.css","data.json"].includes(n)&&!ignored.some(x=>x[0]===n));
     if(ignored.length)notes.push(id+": пропущены справочные файлы и конфликтные копии: "+ignored.map(x=>x[0]).join(", "));
     if(extra.length)throw Error("дополнительные файлы/каталоги: "+extra.slice(0,20).map(([n,k])=>n+(k==="directory"?"/":"")).join(", ")+(extra.length>20?" и ещё "+(extra.length-20):"")+"; не трогаю");
     const dm=await readJson(t,base+"manifest.json");
@@ -455,7 +455,7 @@ function same(a,b){return a.source.id===b.source.id&&a.target.id===b.target.id&&
 function samePlan(a,b){return a.createAttachmentDir===b.createAttachmentDir&&a.changes.length===b.changes.length&&a.changes.every((x,i)=>x.path===b.changes[i].path&&core.byteEqual(x.before,b.changes[i].before)&&core.byteEqual(x.after,b.changes[i].after))&&JSON.stringify(a.blockers)===JSON.stringify(b.blockers)&&JSON.stringify(a.notes)===JSON.stringify(b.notes)}
 const SELF="yule-vault-inherit";
 const preserveOnly=new Set(["yule-auth","yule-podkleyka","writer-stats","novel-word-count"]);
-const modesFor=id=>id.toLowerCase()===SELF?["skip"]:core.allowed.includes(id)?["managed","code","skip"]:preserveOnly.has(id.toLowerCase())||core.allowed.includes(id.toLowerCase())?["code","skip"]:["full","code","skip"];
+const modesFor=id=>id.toLowerCase()===SELF?["skip"]:core.allowed.includes(id)?["managed","code","skip"]:preserveOnly.has(id.toLowerCase())&&id!=="yule-auth"||core.allowed.includes(id.toLowerCase())?["code","skip"]:["full","code","skip"];
 const labelMode={managed:"По согласованному правилу",full:"Код и настройки",code:"Только код",skip:"Не переносить"};
 function pluginChoices(saved,stored,srcEnabled,dstEnabled){
  const out=Object.create(null);

@@ -12,7 +12,7 @@ Install with BRAT by adding `Yu1e/obsidian-vault-inherit`, or place the release'
 4. Choose whether to inherit hotkeys, specific editor and appearance settings, and the new attachment directory. Unselected settings stay independent.
 5. Launch the destination with the ribbon icon or command. Optionally create a Windows desktop shortcut (requires Advanced URI).
 
-The destination must be closed during transfer. If it is already open, the plugin does not synchronize it. Existing files are checked and backed up before writes. An excluded plugin is not uninstalled. Code-only mode leaves data.json untouched; code-and-settings mode replaces data.json with the source copy, so only use it for plugins whose settings should be shared. Individual known plugins have a managed policy option. Non-standard additional plugin files are not copied blindly.
+The destination must be closed during transfer. If it is already open, the plugin does not synchronize it. Existing files are checked and backed up before writes. An excluded plugin is not uninstalled. Code-only mode leaves data.json untouched; code-and-settings mode replaces data.json with the source copy, so only use it for plugins whose settings should be shared. Individual known plugins have a managed policy option. Auth — Authorship Highlighter supports code-and-settings mode; its authorship database, if present, remains local to each vault. Non-standard additional plugin files are not copied blindly.
 
 Note Toolbar's managed mode follows literal references to supported template and script files in the configured service directories. Templater command registrations are inherited selectively; automatic creation/startup rules are not copied. The plugin cannot infer arbitrary dynamic JavaScript dependencies.
 
