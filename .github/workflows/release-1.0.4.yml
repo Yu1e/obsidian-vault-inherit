@@ -1,0 +1,50 @@
+name: Release 1.0.4
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-1.0.4.yml']
+permissions: {}
+jobs:
+  verify:
+    if: github.event.before == 'b3828d079926da67bd276ff546c3498098249a83'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'b3828d079926da67bd276ff546c3498098249a83'
+          persist-credentials: false
+      - run: |
+          sha256sum -c <<'HASHES'
+          8eaa9c1b4bf172c155de177cf5ba0cefb1986b007dbe5d3c5d4004c89cbe4622  main.js
+          368a055d56382952fb98c42e263a55ba904f96363308f2694191ca8d739a2d95  manifest.json
+          543ed34081b07d48b80e71edf659fcfef66b64d8b2231124a724703e2dfdb876  test.cjs
+          HASHES
+          node --check main.js
+          node test.cjs
+  publish:
+    needs: [verify]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 'b3828d079926da67bd276ff546c3498098249a83'
+          persist-credentials: false
+      - name: Create exact release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c <<'HASHES'
+          8eaa9c1b4bf172c155de177cf5ba0cefb1986b007dbe5d3c5d4004c89cbe4622  main.js
+          368a055d56382952fb98c42e263a55ba904f96363308f2694191ca8d739a2d95  manifest.json
+          543ed34081b07d48b80e71edf659fcfef66b64d8b2231124a724703e2dfdb876  test.cjs
+          HASHES
+          mkdir yule-vault-inherit
+          cp main.js manifest.json yule-vault-inherit/
+          zip -q -r yule-vault-inherit-1.0.4.zip yule-vault-inherit
+          unzip -t yule-vault-inherit-1.0.4.zip
+          for f in main.js manifest.json; do unzip -p yule-vault-inherit-1.0.4.zip yule-vault-inherit/$f | cmp - "$f"; done
+          gh release create 1.0.4 --target 'b3828d079926da67bd276ff546c3498098249a83' --title 'Yule Vault Inherit 1.0.4' --notes 'First public release. One-way plugin and settings inheritance, configurable destination, persistent plugin modes, and Note Toolbar dependencies. No vault-specific paths or data.' main.js manifest.json yule-vault-inherit-1.0.4.zip
