@@ -1,0 +1,50 @@
+name: Release 1.0.5
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-1.0.5.yml']
+permissions: {}
+jobs:
+  verify:
+    if: github.event.before == '89a7daa9fe50e01e3fa252ad61b889eb2cfbefee'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '89a7daa9fe50e01e3fa252ad61b889eb2cfbefee'
+          persist-credentials: false
+      - run: |
+          sha256sum -c <<'HASHES'
+          26f9946c6173a3023468b76110094bd052f5219c7fda4883a16b0332db2d4184  main.js
+          34709d9c00bdd70b9853477a8ffb328af43150a1ca5982a886d91f0ca09092a1  manifest.json
+          f45dd068f66748507f7ba7ee286083870f0024fcc96d7ba300954299a3460c95  test.cjs
+          HASHES
+          node --check main.js
+          node test.cjs
+  publish:
+    needs: [verify]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '89a7daa9fe50e01e3fa252ad61b889eb2cfbefee'
+          persist-credentials: false
+      - name: Create exact release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c <<'HASHES'
+          26f9946c6173a3023468b76110094bd052f5219c7fda4883a16b0332db2d4184  main.js
+          34709d9c00bdd70b9853477a8ffb328af43150a1ca5982a886d91f0ca09092a1  manifest.json
+          f45dd068f66748507f7ba7ee286083870f0024fcc96d7ba300954299a3460c95  test.cjs
+          HASHES
+          mkdir yule-vault-inherit
+          cp main.js manifest.json yule-vault-inherit/
+          zip -q -r yule-vault-inherit-1.0.5.zip yule-vault-inherit
+          unzip -t yule-vault-inherit-1.0.5.zip
+          for f in main.js manifest.json; do unzip -p yule-vault-inherit-1.0.5.zip yule-vault-inherit/$f | cmp - "$f"; done
+          gh release create 1.0.5 --target '89a7daa9fe50e01e3fa252ad61b889eb2cfbefee' --title 'Yule Vault Inherit 1.0.5' --notes 'Auth — Authorship Highlighter can now inherit code and settings while authorship-db.json and the db directory remain local. Other existing protections are unchanged.' main.js manifest.json yule-vault-inherit-1.0.5.zip
